@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#111827" />
+<title>QR Code Maker</title>
+<style>
+:root{color-scheme:light;--ink:#111827;--muted:#667085;--line:#e5e7eb;--accent:#4f46e5;--bg:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--ink);display:grid;place-items:center;padding:24px}
+.shell{width:min(100%,520px)}.brand{display:flex;align-items:center;gap:11px;margin:0 0 22px}.logo{width:42px;height:42px;border-radius:13px;background:#111827;color:white;display:grid;place-items:center;font-size:22px;font-weight:800}.brand h1{font-size:20px;margin:0;letter-spacing:-.5px}.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:25px;box-shadow:0 12px 35px #1018280d}.intro h2{font-size:25px;letter-spacing:-.8px;margin:0 0 7px}.intro p{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 23px}
+label{display:block;font-size:13px;font-weight:650;margin:0 0 8px}.urlrow{display:flex;gap:8px}.urlrow input{min-width:0;flex:1}.field{width:100%;height:48px;border:1px solid #d0d5dd;border-radius:11px;padding:0 13px;font:inherit;font-size:14px;outline:none;background:#fff}.field:focus{border-color:var(--accent);box-shadow:0 0 0 3px #4f46e51a}.generate{border:0;border-radius:11px;background:var(--accent);color:white;font-weight:700;padding:0 17px;cursor:pointer;font:inherit;font-size:14px;white-space:nowrap}.generate:hover,.download:hover{filter:brightness(.95)}.hint{font-size:12px;color:var(--muted);margin:8px 0 18px}.options{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:14px 0 19px;border-bottom:1px solid var(--line)}.options label{margin:0}.options select{height:38px;border:1px solid #d0d5dd;border-radius:9px;padding:0 10px;background:white;font:inherit;font-size:13px}
+.result{display:none;padding-top:21px}.result.show{display:block}.resulthead{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}.resulthead strong{font-size:14px}.status{font-size:12px;color:#067647;background:#ecfdf3;padding:5px 9px;border-radius:20px}.preview{background:#f8fafc;border:1px dashed #d0d5dd;border-radius:15px;min-height:240px;display:grid;place-items:center;padding:20px}.preview img{display:block;max-width:100%;height:auto;image-rendering:pixelated;background:white;padding:10px;border-radius:5px}.encoded{font-size:12px;color:var(--muted);overflow-wrap:anywhere;text-align:center;margin:13px 0 15px}.download{width:100%;height:47px;border:0;border-radius:11px;background:#111827;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}.error{display:none;color:#b42318;background:#fef3f2;border-radius:9px;padding:10px 12px;font-size:13px;margin-top:10px}.error.show{display:block}.foot{text-align:center;color:#98a2b3;font-size:12px;margin:16px 0 0}
+@media(max-width:440px){body{padding:16px}.card{padding:20px}.urlrow{flex-direction:column}.generate{height:46px}.intro h2{font-size:23px}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="brand"><div class="logo">⌗</div><div><h1>QR Code Maker</h1><p>Turn any link into a scannable QR code.</p></div></header>
+  <section class="card">
+    <div class="intro"><h2>Create your QR code</h2><p>Paste a website link below. Your QR code will be ready to preview and download as a PNG image.</p></div>
+    <form id="form">
+      <label for="url">Website URL or link</label>
+      <div class="urlrow"><input class="field" id="url" type="text" inputmode="url" placeholder="https://example.com" autocomplete="url" required><button class="generate" type="submit">Generate QR</button></div>
+      <p class="hint">Tip: Include https:// for the most reliable scanning.</p>
+      <div class="options"><label for="size">Image size</label><select id="size"><option value="256">256 × 256 px</option><option value="512" selected>512 × 512 px</option><option value="1024">1024 × 1024 px</option></select></div>
+      <div id="error" class="error" role="alert"></div>
+    </form>
+    <section id="result" class="result" aria-live="polite">
+      <div class="resulthead"><strong>Your QR code</strong><span class="status">Ready to download</span></div>
+      <div class="preview"><img id="qrImage" alt="Generated QR code"></div>
+      <p class="encoded" id="encoded"></p>
+      <button class="download" id="download" type="button">↓ &nbsp; Download PNG image</button>
+    </section>
+  </section>
+  <p class="foot">Your link is processed in your browser.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const form=document.getElementById('form'), urlInput=document.getElementById('url'), sizeSelect=document.getElementById('size'), result=document.getElementById('result'), errorBox=document.getElementById('error'), qrImage=document.getElementById('qrImage'), encoded=document.getElementById('encoded'), downloadBtn=document.getElementById('download');
+let currentDataUrl='';
+function showError(message){errorBox.textContent=message;errorBox.classList.add('show')}
+function normalizeUrl(raw){let value=raw.trim();if(!value)return '';if(!/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(value))value='https://'+value;const parsed=new URL(value);if(!['http:','https:'].includes(parsed.protocol))throw new Error('Please enter a valid http or https link.');return parsed.href}
+form.addEventListener('submit',e=>{e.preventDefault();errorBox.classList.remove('show');result.classList.remove('show');if(typeof QRCode==='undefined'){showError('The QR generator could not load. Check your internet connection and refresh the page.');return;}let value;try{value=normalizeUrl(urlInput.value);if(!value)throw new Error('Please paste a link first.');}catch(err){showError(err.message||'Please enter a valid link.');return;}
+const size=Number(sizeSelect.value),holder=document.createElement('div');try{new QRCode(holder,{text:value,width:size,height:size,colorDark:'#111827',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});const canvas=holder.querySelector('canvas');const image=holder.querySelector('img');if(canvas)currentDataUrl=canvas.toDataURL('image/png');else if(image){currentDataUrl=image.src;}else throw new Error('Could not create the QR image.');qrImage.src=currentDataUrl;encoded.textContent=value;result.classList.add('show');}catch(err){showError('This link may be too long to encode. Try a shorter URL.');}
+});
+downloadBtn.addEventListener('click',()=>{if(!currentDataUrl)return;const a=document.createElement('a');a.href=currentDataUrl;a.download='qr-code.png';document.body.appendChild(a);a.click();a.remove();});
+sizeSelect.addEventListener('change',()=>{if(result.classList.contains('show'))form.requestSubmit();});
+</script>
+</body>
+</html>
